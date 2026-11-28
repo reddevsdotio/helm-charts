@@ -3,9 +3,9 @@ entries:
   generic:
   - apiVersion: v2
     appVersion: 1.2.0
-    created: "2026-11-28T10:09:15.329404013Z"
+    created: "2026-11-28T14:11:41.948986741Z"
     description: A helm chart for deploying a generic application
-    digest: d87d2cfbbb272f7893b7673a7f4aee49753ab39f53a660ab9a8df8c1ed8184c2
+    digest: 7ff4b7479a8bdd5c9aef4d4d2585abe8ff9f055df886fc499a601ea105613033
     keywords:
     - generic
     - backend
@@ -88,9 +88,9 @@ entries:
   ghost:
   - apiVersion: v2
     appVersion: 1.16.0
-    created: "2026-11-28T10:09:15.330362989Z"
+    created: "2026-11-28T14:11:41.950365102Z"
     description: A Helm chart for deploying the Ghost blogging platform
-    digest: f63f036593a03f4dd87ac2be0aa473f74458eccdde286f1bc3872552e51f9ff7
+    digest: c1f469aea9f8e49f5ddf2c806626109eedd76ea5c270fb4f2b12d556ae4a526b
     keywords:
     - ghost
     - blog
@@ -194,9 +194,9 @@ entries:
   immich:
   - apiVersion: v2
     appVersion: release
-    created: "2026-11-28T10:09:15.331418592Z"
+    created: "2026-11-28T14:11:41.951938758Z"
     description: A Helm chart for deploying the Immich photo management platform
-    digest: 24b0be6b3f2046eee67296c92dc14460e6656b186c540dd16684956001bda66b
+    digest: 2a956aee566fe932e4fd50a1411e69258264adf4dc56d71c2c29da023ee53043
     keywords:
     - immich
     - photos
@@ -258,9 +258,9 @@ entries:
   nextjs:
   - apiVersion: v2
     appVersion: 1.16.0
-    created: "2026-11-28T10:09:15.332893323Z"
+    created: "2026-11-28T14:11:41.953273297Z"
     description: A helm chart for deploying a Next.js application
-    digest: 613cc82f9c5d3ade7b889b4391d9b8526b5189000dee209aec4f23ee6f7566c4
+    digest: 197336e1f89a83a2ab07fcd0463f922072aa083b0df9de22c256ee5d96b6a05d
     keywords:
     - nextjs
     - frontend
@@ -364,9 +364,9 @@ entries:
   outline:
   - apiVersion: v2
     appVersion: 0.87.4
-    created: "2026-11-28T10:09:15.334477697Z"
+    created: "2026-11-28T14:11:41.955708135Z"
     description: A Helm chart for deploying Outline wiki platform
-    digest: da0fe730cbce40a05b5edb9afbe739dcb81cbb93b53332f55e603af2481d7dac
+    digest: c10d6ebcbb5ec161c164376a58f11d683ead82f711df94ad53b414d34b012a38
     keywords:
     - outline
     - wiki
@@ -431,9 +431,9 @@ entries:
   symfony:
   - apiVersion: v2
     appVersion: 1.16.0
-    created: "2026-11-28T10:09:15.335167797Z"
+    created: "2026-11-28T14:11:41.956601478Z"
     description: A helm chart for deploying a Symfony application
-    digest: 4bc1294ec1deb897085054ecc13f4c8dc63bb139159da740161579574d09d1d9
+    digest: 2358666a549a9d53480481c4fcd26fb3d035dc8c7bc0cf3a782cd998b6a44c54
     keywords:
     - symfony
     - backend
@@ -495,9 +495,9 @@ entries:
   vite:
   - apiVersion: v2
     appVersion: 1.16.0
-    created: "2026-11-28T10:09:15.33620373Z"
+    created: "2026-11-28T14:11:41.957955393Z"
     description: A Helm chart for Vite applications
-    digest: 26acedf33ba5705564372e7dea5667ffdb78c311e864f2ab08f8285e2fc7df01
+    digest: 0d0caeca29437574cd5dce35730fd4cd020dfdd69317ff9259d701c65f788020
     keywords:
     - vite
     - frontend
@@ -664,9 +664,9 @@ entries:
   wordpress:
   - apiVersion: v2
     appVersion: 1.16.0
-    created: "2026-11-28T10:09:15.336785536Z"
+    created: "2026-11-28T14:11:41.958724453Z"
     description: A helm chart for deploying a Wordpress application
-    digest: e3df8120af189c181525d432183e3e33fa463f150df59715e9822cb84782b504
+    digest: e77ead61a67fd74da0fe156f254659074c7f805557b1069bc62924e3fb6309a9
     name: wordpress
     type: application
     urls:
@@ -693,6 +693,31 @@ entries:
     - https://charts.reddevs.io/wordpress-1.3.2.tgz
     version: 1.3.2
   zamu:
+  - apiVersion: v2
+    appVersion: 0.13.0
+    created: "2026-11-28T14:11:41.960322425Z"
+    description: Zamu, self-hosted project management for teams where AI coding agents
+      work next to people
+    digest: c7df7c36306e818f5aaf7b179f5467cf696bd0b0271a4a910df610d037c099c1
+    home: https://github.com/reddevsdotio/zamu
+    icon: https://raw.githubusercontent.com/reddevsdotio/zamu/main/assets/icon.svg
+    keywords:
+    - zamu
+    - project-management
+    - ai-agents
+    - issue-tracker
+    kubeVersion: '>=1.27.0-0'
+    maintainers:
+    - email: francis@reddevs.io
+      name: Francis Makokha
+    name: zamu
+    sources:
+    - https://github.com/reddevsdotio/zamu
+    - https://github.com/reddevsdotio/helm-charts/tree/main/charts/zamu
+    type: application
+    urls:
+    - https://charts.reddevs.io/zamu-1.0.1.tgz
+    version: 1.0.1
   - apiVersion: v2
     appVersion: 0.12.0
     created: "2026-11-28T10:09:15.33773698Z"
@@ -743,4 +768,4 @@ entries:
     urls:
     - https://charts.reddevs.io/zamu-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-28T10:09:15.328619683Z"
+generated: "2026-11-28T14:11:41.947949188Z"
