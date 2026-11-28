@@ -1,0 +1,23 @@
+{{- if and .Values.postgres.enabled .Values.networkPolicy.enabled }}
+{{- /* Only this release's pods reach the built-in Postgres. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "postgres" "tier" "database") | nindent 4 }}
+  name: {{ include "zamu.postgres.fullname" . }}
+spec:
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "zamu.releaseSelector" . | nindent 14 }}
+      ports:
+        - port: postgres
+          protocol: TCP
+  podSelector:
+    matchLabels:
+      {{- include "zamu.selectorLabels" (dict "ctx" . "component" "postgres" "tier" "database") | nindent 6 }}
+  policyTypes:
+    - Ingress
+{{- end }}

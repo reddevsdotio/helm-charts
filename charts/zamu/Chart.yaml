@@ -1,0 +1,29 @@
+apiVersion: v2
+name: zamu
+description: Zamu, self-hosted project management for teams where AI coding agents work next to people
+type: application
+
+# Chart version. Bump it with every change to the chart, including a new appVersion.
+version: 0.1.0
+
+# Zamu release the chart deploys by default (image tag). Zamu's release workflow updates it.
+appVersion: "0.12.0"
+
+kubeVersion: ">=1.27.0-0"
+
+keywords:
+  - zamu
+  - project-management
+  - ai-agents
+  - issue-tracker
+
+home: https://github.com/reddevsdotio/zamu
+icon: https://raw.githubusercontent.com/reddevsdotio/zamu/main/assets/icon.svg
+
+sources:
+  - https://github.com/reddevsdotio/zamu
+  - https://github.com/reddevsdotio/helm-charts/tree/main/charts/zamu
+
+maintainers:
+  - name: Francis Makokha
+    email: francis@reddevs.io

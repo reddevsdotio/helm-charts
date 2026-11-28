@@ -1,0 +1,46 @@
+# Values for CI: turn on every optional template so helm lint and kube-linter cover them all.
+publicUrl: https://zamu.example.com
+trustedIpHeaders: cf-connecting-ip,x-forwarded-for
+git:
+  httpHosts: forgejo.test
+oidc:
+  enabled: true
+  issuer: https://auth.example.com/application/o/zamu/
+  clientId: zamu
+  providerName: Authentik
+  adminGroups: zamu-admins
+secrets:
+  oidcClientSecret: test-client-secret
+extraEnv:
+  - name: LOG_LEVEL
+    value: debug
+web:
+  replicas: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 3
+worker:
+  replicas: 2
+postgres:
+  enabled: true
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  hosts:
+    - host: zamu.example.com
+  tls:
+    - secretName: zamu-tls
+      hosts:
+        - zamu.example.com
+gatewayApi:
+  enabled: true
+  httpRoute:
+    hostnames:
+      - zamu.example.com
+    parentRefs:
+      - name: https-gateway
+        namespace: gateway-system
+        sectionName: https

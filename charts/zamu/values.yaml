@@ -1,0 +1,337 @@
+# Default values for the Zamu chart.
+#
+# Zamu runs from one image in three roles: web (the app and the API), worker (background jobs) and
+# migrate (database migrations, run as a Helm hook Job before each install and upgrade). Postgres 18 is
+# the only stateful service: bring your own (database.url or existingSecret), or turn on the built-in
+# one (postgres.enabled) to try Zamu out.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/reddevsdotio/zamu
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Required. The URL people open Zamu on, e.g. https://zamu.example.com. Used in invitation links and the
+# CLI hints (PUBLIC_URL).
+publicUrl: ""
+
+# URL the auth endpoints are served from (BETTER_AUTH_URL). Defaults to publicUrl.
+betterAuthUrl: ""
+
+# IANA time zone used to decide when a cycle ends and when archiving runs (APP_TIME_ZONE).
+timeZone: UTC
+
+# enabled, or disabled for SSO only (needs oidc.enabled). API keys keep working (PASSWORD_LOGIN).
+passwordLogin: enabled
+
+# Who may create a workspace: everyone, or owners (WORKSPACE_CREATION).
+workspaceCreation: everyone
+
+# Comma-separated headers that carry the client IP, checked in order (TRUSTED_IP_HEADERS). Only list
+# headers your proxy sets or overwrites. Empty: the app default, x-forwarded-for.
+# Behind Cloudflare: cf-connecting-ip,x-forwarded-for
+trustedIpHeaders: ""
+
+git:
+  # Allow git connections to hosts on private networks (GIT_ALLOW_PRIVATE_HOSTS).
+  allowPrivateHosts: false
+  # Comma-separated hosts reached over plain HTTP, for test setups only (GIT_HTTP_HOSTS).
+  httpHosts: ""
+
+# Single sign-on with one OpenID Connect provider. Register {betterAuthUrl}/api/auth/oauth2/callback/oidc
+# as the callback URL. The client secret comes from secrets.oidcClientSecret or existingSecret.
+oidc:
+  enabled: false
+  issuer: ""
+  clientId: ""
+  # Button label "Continue with {providerName}". Empty: SSO.
+  providerName: ""
+  # Empty: openid email profile.
+  scopes: ""
+  # invite: existing accounts and invited people only. auto: anyone the provider signs in becomes a member.
+  signup: invite
+  # Comma-separated groups whose members are workspace admins.
+  adminGroups: ""
+  # Claim with the user's groups. Empty: groups.
+  groupsClaim: ""
+  # Slug of the workspace that auto sign-up joins. Empty: the oldest workspace.
+  workspace: ""
+  # Treat the provider's email as verified even when email_verified is false or missing.
+  trustEmail: false
+
+# External database. Ignored when postgres.enabled is true or existingSecret.name is set.
+database:
+  # postgres://user:password@host:5432/zamu?sslmode=require. Postgres 18 is required.
+  url: ""
+
+# A Secret you manage (for example one made by External Secrets). When set, the chart creates no Secret of
+# its own and generates nothing. keys maps each variable to its key in that Secret. DATABASE_URL and
+# BETTER_AUTH_SECRET must be present (DATABASE_URL is not read when postgres.enabled is true);
+# APP_ENCRYPTION_KEY is optional, and OIDC_CLIENT_SECRET is read when oidc.enabled is true.
+existingSecret:
+  name: ""
+  keys:
+    databaseUrl: DATABASE_URL
+    betterAuthSecret: BETTER_AUTH_SECRET
+    encryptionKey: APP_ENCRYPTION_KEY
+    oidcClientSecret: OIDC_CLIENT_SECRET
+
+# Values for the chart's own Secret, used when existingSecret.name is empty. Left empty, betterAuthSecret
+# and encryptionKey are generated on the first install and kept across upgrades. The Secret is kept when
+# the release is uninstalled. Back up APP_ENCRYPTION_KEY with the database: without it, saved git tokens
+# cannot be read. Generation needs a live cluster (helm install or upgrade): under helm template or
+# Argo CD, set these values or use existingSecret.
+secrets:
+  # At least 32 characters: openssl rand -base64 32
+  betterAuthSecret: ""
+  # 32 random bytes, base64: openssl rand -base64 32
+  encryptionKey: ""
+  oidcClientSecret: ""
+
+# Extra environment variables for the web, worker and migrate containers, e.g. NODE_EXTRA_CA_CERTS.
+extraEnv: []
+# - name: LOG_LEVEL
+#   value: debug
+extraEnvFrom: []
+# - secretRef:
+#     name: my-extra-settings
+
+# Extra volumes for the web, worker and migrate pods (for example a CA bundle), and where to mount them.
+extraVolumes: []
+extraVolumeMounts: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod and container security for the web, worker, migrate and test pods. The image runs as UID 1000 and
+# only writes to /tmp, which the chart mounts as an emptyDir. Meets the restricted Pod Security Standard.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  capabilities:
+    drop:
+      - ALL
+
+web:
+  # Ignored when autoscaling is on. Rate limits on sign-in are counted per replica.
+  replicas: 1
+  args:
+    - web
+  resources:
+    requests:
+      cpu: 50m
+      memory: 384Mi
+    limits:
+      memory: 512Mi
+  service:
+    type: ClusterIP
+    port: 3000
+    annotations: {}
+  # Readiness and startup check /api/healthz, which runs SELECT 1 on the database. Liveness only checks
+  # the port, so a database outage takes pods out of the Service without restarting them.
+  startupProbe:
+    httpGet:
+      path: /api/healthz
+      port: http
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 30
+  readinessProbe:
+    httpGet:
+      path: /api/healthz
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  livenessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 20
+    failureThreshold: 3
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: null
+    targetMemoryUtilizationPercentage: 80
+  # Rendered when more than one web pod runs (replicas or autoscaling.minReplicas above 1).
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  # Empty: Linux nodes, and web pods spread over nodes when possible.
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  terminationGracePeriodSeconds: 30
+
+worker:
+  # pg-boss locks jobs in Postgres, so more than one worker is safe.
+  replicas: 1
+  args:
+    - worker
+  resources:
+    requests:
+      cpu: 20m
+      memory: 384Mi
+    limits:
+      memory: 512Mi
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  # Empty: Linux nodes.
+  affinity: {}
+  priorityClassName: ""
+  terminationGracePeriodSeconds: 30
+
+# Database migrations, run as a Helm hook Job: before install and upgrade with an external database,
+# after install and before upgrade with the built-in one. Argo CD runs the hooks as PreSync and PostSync.
+migrate:
+  args:
+    - migrate
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 600
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Built-in Postgres, for trying Zamu out: one pod and no backups. Use an external database for anything
+# you want to keep. The password is generated once and kept, as is the data volume, when the release is
+# uninstalled.
+postgres:
+  enabled: false
+  image:
+    repository: postgres
+    tag: 18-alpine
+    pullPolicy: IfNotPresent
+  database: zamu
+  username: zamu
+  # Empty: generated once and kept. Letters and digits only, as it goes into DATABASE_URL as is.
+  password: ""
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default StorageClass. "-": no StorageClass.
+    storageClass: ""
+    accessMode: ReadWriteOnce
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 70
+    runAsGroup: 70
+    fsGroup: 70
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 70
+    runAsGroup: 70
+    capabilities:
+      drop:
+        - ALL
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  # Empty: Linux nodes.
+  affinity: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # cert-manager.io/cluster-issuer: letsencrypt
+  hosts: []
+  # - host: zamu.example.com
+  #   paths:
+  #     - path: /
+  #       pathType: Prefix
+  tls: []
+  # - secretName: zamu-tls
+  #   hosts:
+  #     - zamu.example.com
+
+# Gateway API HTTPRoute (gateway.networking.k8s.io/v1), same shape as the reddevs vite chart.
+gatewayApi:
+  enabled: false
+  httpRoute:
+    annotations: {}
+    hostnames: []
+    # - zamu.example.com
+    # At least one is required.
+    parentRefs: []
+    # - name: my-gateway
+    #   namespace: gateway-system
+    #   sectionName: https
+    # Each rule is an HTTPRouteRule rendered as written. A rule without backendRefs goes to the web
+    # Service, except one with a RequestRedirect filter. Empty: one rule for every path.
+    rules: []
+
+# Limits traffic into the pods. Web accepts the ingress rules below on its HTTP port; the worker accepts
+# nothing; the built-in Postgres accepts only this release's pods. Egress is left open: Zamu calls the
+# database, the OIDC issuer and git hosts.
+networkPolicy:
+  enabled: true
+  # Sources allowed to reach the web pods. Default: every pod in every namespace.
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector: {}
+
+# helm test: a pod that calls /api/healthz on the web Service.
+tests:
+  enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi

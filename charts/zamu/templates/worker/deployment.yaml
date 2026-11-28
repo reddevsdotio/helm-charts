@@ -1,0 +1,91 @@
+{{- $labels := dict "ctx" . "component" "worker" "tier" "worker" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    ignore-check.kube-linter.io/no-liveness-probe: "The worker serves no HTTP; it exits on fatal errors and the kubelet restarts it"
+    ignore-check.kube-linter.io/no-readiness-probe: "The worker receives no traffic, so it is never added to a Service"
+    reloader.stakater.com/auto: "true"
+  labels:
+    {{- include "zamu.labels" $labels | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}-worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "zamu.selectorLabels" $labels | nindent 6 }}
+  strategy:
+    {{- toYaml .Values.worker.strategy | nindent 4 }}
+  template:
+    metadata:
+      annotations:
+        {{- include "zamu.checksums" . | nindent 8 }}
+        {{- with .Values.worker.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "zamu.labels" $labels | nindent 8 }}
+        {{- with .Values.worker.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      affinity:
+        {{- include "zamu.affinity" (merge (dict "affinity" .Values.worker.affinity "spread" (gt (int .Values.worker.replicas) 1)) $labels) | nindent 8 }}
+      automountServiceAccountToken: false
+      containers:
+        - args:
+            {{- toYaml .Values.worker.args | nindent 12 }}
+          env:
+            {{- include "zamu.databaseEnv" (dict "ctx" . "migrate" false) | nindent 12 }}
+            {{- include "zamu.secretEnv" . | nindent 12 }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "zamu.fullname" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          image: {{ include "zamu.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          name: worker
+          {{- with .Values.worker.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- include "zamu.volumeMounts" . | nindent 12 }}
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      restartPolicy: Always
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "zamu.serviceAccountName" . }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      {{- with .Values.worker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        {{- include "zamu.volumes" . | nindent 8 }}

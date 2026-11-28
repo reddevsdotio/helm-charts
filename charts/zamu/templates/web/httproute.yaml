@@ -1,0 +1,68 @@
+{{- if .Values.gatewayApi.enabled -}}
+{{- if not .Values.gatewayApi.httpRoute.parentRefs }}
+{{- fail "gatewayApi.httpRoute.parentRefs must contain at least one reference" }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  {{- with .Values.gatewayApi.httpRoute.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "web" "tier" "backend") | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}
+spec:
+  {{- with .Values.gatewayApi.httpRoute.hostnames }}
+  hostnames:
+    {{- range . }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  parentRefs:
+    {{- range .Values.gatewayApi.httpRoute.parentRefs }}
+    - name: {{ .name }}
+      {{- with .namespace }}
+      namespace: {{ . }}
+      {{- end }}
+      {{- with .port }}
+      port: {{ . }}
+      {{- end }}
+      {{- with .sectionName }}
+      sectionName: {{ . }}
+      {{- end }}
+    {{- end }}
+  rules:
+    {{- range .Values.gatewayApi.httpRoute.rules }}
+    {{- /*
+    Non-empty HTTPRouteRule fields pass through as written. backendRefs defaults to the web Service unless
+    the rule sets its own or has a RequestRedirect filter (the Gateway API forbids both together).
+    */}}
+    {{- $rule := dict }}
+    {{- range $key, $value := omit . "backendRefs" }}
+    {{- if not (empty $value) }}
+    {{- $_ := set $rule $key $value }}
+    {{- end }}
+    {{- end }}
+    {{- $redirect := false }}
+    {{- range .filters }}
+    {{- if eq (toString .type) "RequestRedirect" }}
+    {{- $redirect = true }}
+    {{- end }}
+    {{- end }}
+    {{- if .backendRefs }}
+    {{- $_ := set $rule "backendRefs" .backendRefs }}
+    {{- else if not $redirect }}
+    {{- $_ := set $rule "backendRefs" (list (dict "name" (include "zamu.fullname" $) "port" (int $.Values.web.service.port))) }}
+    {{- end }}
+    - {{ toYaml $rule | indent 6 | trim }}
+    {{- else }}
+    - backendRefs:
+        - name: {{ include "zamu.fullname" $ }}
+          port: {{ $.Values.web.service.port }}
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+    {{- end }}
+{{- end }}

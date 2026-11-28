@@ -1,0 +1,15 @@
+{{- $replicas := ternary .Values.web.autoscaling.minReplicas .Values.web.replicas .Values.web.autoscaling.enabled }}
+{{- if and .Values.web.podDisruptionBudget.enabled (gt (int $replicas) 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "web" "tier" "backend") | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}-web
+spec:
+  maxUnavailable: {{ .Values.web.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "zamu.selectorLabels" (dict "ctx" . "component" "web" "tier" "backend") | nindent 6 }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+{{- end }}

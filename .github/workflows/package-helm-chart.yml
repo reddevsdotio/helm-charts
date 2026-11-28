@@ -38,7 +38,7 @@ jobs:
 
       - name: Install kube-linter
         run: |
-          go install golang.stackrox.io/kube-linter/cmd/kube-linter@latest
+          go install golang.stackrox.io/kube-linter/cmd/kube-linter@v0.8.3 # same version as pull-request.yml
           echo "Verifying kube-linter installation and version:"
           kube-linter version # This helps confirm it's installed and in PATH
 
