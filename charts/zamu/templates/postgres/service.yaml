@@ -1,0 +1,17 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "postgres" "tier" "database") | nindent 4 }}
+  name: {{ include "zamu.postgres.fullname" . }}
+spec:
+  ports:
+    - name: postgres
+      port: 5432
+      protocol: TCP
+      targetPort: postgres
+  selector:
+    {{- include "zamu.selectorLabels" (dict "ctx" . "component" "postgres" "tier" "database") | nindent 4 }}
+  type: ClusterIP
+{{- end }}

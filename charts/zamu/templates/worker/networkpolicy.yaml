@@ -1,0 +1,15 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- /* The worker takes no inbound connections. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "worker" "tier" "worker") | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}-worker
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "zamu.selectorLabels" (dict "ctx" . "component" "worker" "tier" "worker") | nindent 6 }}
+  policyTypes:
+    - Ingress
+{{- end }}

@@ -1,0 +1,14 @@
+{{- if and .Values.worker.podDisruptionBudget.enabled (gt (int .Values.worker.replicas) 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "worker" "tier" "worker") | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}-worker
+spec:
+  maxUnavailable: {{ .Values.worker.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "zamu.selectorLabels" (dict "ctx" . "component" "worker" "tier" "worker") | nindent 6 }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+{{- end }}

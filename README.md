@@ -29,10 +29,11 @@ helm install my-nextjs reddevs/nextjs
 |-------|---------|-------------|-------------|
 | [ghost](charts/ghost) | 1.6.0 | 5-alpine | Open-source publishing platform for professional bloggers |
 | [nextjs](charts/nextjs) | 1.8.0 | 1.16.0 | Production-ready Next.js application deployment |
-| [outline](charts/outline) | 1.2.1 | 0.87.4 | Modern team wiki and documentation platform |
+| [outline](charts/outline) | 1.4.1 | 0.87.4 | Modern team wiki and documentation platform |
 | [symfony](charts/symfony) | - | - | PHP Symfony framework application deployment |
 | [vite](charts/vite) | - | - | Modern frontend build tool and development server |
 | [wordpress](charts/wordpress) | - | - | Popular content management system (CMS) |
+| [zamu](charts/zamu) | 0.1.0 | 0.12.0 | Self-hosted project management for teams where AI coding agents work next to people |
 
 ## ✨ Key Features
 
@@ -73,6 +74,7 @@ Visit the individual chart directories for complete documentation:
 - [Symfony Chart Documentation](charts/symfony/README.md)
 - [Vite Chart Documentation](charts/vite/README.md)
 - [WordPress Chart Documentation](charts/wordpress/README.md)
+- [Zamu Chart Documentation](charts/zamu/README.md)
 
 ## 🔧 Configuration
 

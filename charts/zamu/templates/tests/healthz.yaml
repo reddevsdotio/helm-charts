@@ -1,0 +1,73 @@
+{{- if .Values.tests.enabled }}
+{{- $labels := dict "ctx" . "component" "test" "tier" "job" }}
+apiVersion: v1
+kind: Pod
+metadata:
+  annotations:
+    helm.sh/hook: test
+    # Kept after a run so helm test --logs can read it; replaced by the next run.
+    helm.sh/hook-delete-policy: before-hook-creation
+    ignore-check.kube-linter.io/no-liveness-probe: "A run-to-completion test pod"
+    ignore-check.kube-linter.io/no-readiness-probe: "A run-to-completion test pod"
+    ignore-check.kube-linter.io/restart-policy: "helm test reads the pod phase: a failed check must end the pod, not restart it"
+  labels:
+    {{- include "zamu.labels" $labels | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}-test-healthz
+spec:
+  affinity:
+    {{- include "zamu.affinity" (merge (dict "affinity" dict "spread" false) $labels) | nindent 4 }}
+  automountServiceAccountToken: false
+  containers:
+    - args:
+        - node
+        - -e
+        - |
+          // Retries for a minute: a new pod's network rules can take a moment to apply.
+          const url = process.argv[1];
+          const deadline = Date.now() + 60_000;
+          const check = async () => {
+            try {
+              const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+              const body = await res.text();
+              console.log(`${url}: ${res.status} ${body}`);
+              if (res.status === 200) process.exit(0);
+            } catch (error) {
+              console.log(`${url}: ${error.cause?.code ?? error.message}`);
+            }
+            if (Date.now() > deadline) process.exit(1);
+            setTimeout(check, 3000);
+          };
+          check();
+        - {{ printf "http://%s:%v/api/healthz" (include "zamu.fullname" .) .Values.web.service.port }}
+      image: {{ include "zamu.image" . | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      name: healthz
+      {{- with .Values.tests.resources }}
+      resources:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.securityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumeMounts:
+        - mountPath: /tmp
+          name: tmp
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "2"
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  restartPolicy: Never
+  {{- with .Values.podSecurityContext }}
+  securityContext:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  serviceAccountName: {{ include "zamu.serviceAccountName" . }}
+  volumes:
+    - emptyDir: {}
+      name: tmp
+{{- end }}

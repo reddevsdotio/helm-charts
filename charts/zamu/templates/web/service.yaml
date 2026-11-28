@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  {{- with .Values.web.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "zamu.labels" (dict "ctx" . "component" "web" "tier" "backend") | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.web.service.port }}
+      protocol: TCP
+      targetPort: http
+  selector:
+    {{- include "zamu.selectorLabels" (dict "ctx" . "component" "web" "tier" "backend") | nindent 4 }}
+  type: {{ .Values.web.service.type }}

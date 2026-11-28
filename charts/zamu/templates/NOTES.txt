@@ -1,0 +1,30 @@
+Zamu {{ .Chart.AppVersion }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+Open {{ .Values.publicUrl }} to create the first account and workspace.
+{{- if not (or .Values.ingress.enabled .Values.gatewayApi.enabled) }}
+
+No Ingress or HTTPRoute was created. To try it from your machine:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "zamu.fullname" . }} 3000:{{ .Values.web.service.port }}
+{{- if not (hasPrefix "http://localhost:3000" .Values.publicUrl) }}
+
+Links in invitations and the CLI hints use publicUrl; set publicUrl=http://localhost:3000 to match.
+{{- end }}
+{{- end }}
+{{- if .Values.postgres.enabled }}
+
+The built-in Postgres is for trying Zamu out: one pod and no backups. Its volume and password are kept
+when you uninstall. Use an external database (database.url or existingSecret) for data you want to keep.
+{{- end }}
+{{- if not .Values.existingSecret.name }}
+{{- if not .Values.secrets.encryptionKey }}
+
+APP_ENCRYPTION_KEY was generated and stored in the Secret {{ include "zamu.fullname" . }} (kept on
+uninstall). Back it up with the database: without it, saved git tokens cannot be read.
+
+  kubectl --namespace {{ .Release.Namespace }} get secret {{ include "zamu.fullname" . }} -o jsonpath='{.data.APP_ENCRYPTION_KEY}' | base64 -d
+{{- end }}
+{{- end }}
+
+Check the install with: helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}
+Connect the CLI: https://github.com/reddevsdotio/zamu/blob/main/docs/agents.md

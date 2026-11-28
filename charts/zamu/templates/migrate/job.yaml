@@ -1,0 +1,120 @@
+{{- /*
+Database migrations as a hook Job. With an external database it runs before install and upgrade, so web
+and worker start on the new schema. The built-in Postgres does not exist before a first install, so then
+the Job runs after install (and before upgrades), waiting for Postgres to accept connections.
+*/}}
+{{- $labels := dict "ctx" . "component" "migrate" "tier" "job" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    helm.sh/hook: {{ ternary "post-install,pre-upgrade" "pre-install,pre-upgrade" .Values.postgres.enabled }}
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    helm.sh/hook-weight: "0"
+    ignore-check.kube-linter.io/no-liveness-probe: "A run-to-completion migration Job"
+    ignore-check.kube-linter.io/no-readiness-probe: "A run-to-completion migration Job"
+  labels:
+    {{- include "zamu.labels" $labels | nindent 4 }}
+  name: {{ include "zamu.fullname" . }}-migrate
+spec:
+  activeDeadlineSeconds: {{ .Values.migrate.activeDeadlineSeconds }}
+  backoffLimit: {{ .Values.migrate.backoffLimit }}
+  template:
+    metadata:
+      {{- with .Values.migrate.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "zamu.labels" $labels | nindent 8 }}
+    spec:
+      affinity:
+        {{- include "zamu.affinity" (merge (dict "affinity" .Values.migrate.affinity "spread" false) $labels) | nindent 8 }}
+      automountServiceAccountToken: false
+      containers:
+        - args:
+            {{- toYaml .Values.migrate.args | nindent 12 }}
+          env:
+            {{- include "zamu.databaseEnv" (dict "ctx" . "migrate" true) | nindent 12 }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: {{ include "zamu.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          name: migrate
+          {{- with .Values.migrate.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- include "zamu.volumeMounts" . | nindent 12 }}
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.postgres.enabled }}
+      initContainers:
+        - args:
+            - node
+            - -e
+            - |
+              const net = require('node:net');
+              const host = process.argv[1];
+              const deadline = Date.now() + 300_000;
+              const attempt = () => {
+                const socket = net.connect(5432, host);
+                socket.once('connect', () => { console.log(`${host}:5432 accepts connections`); process.exit(0); });
+                socket.once('error', () => {
+                  socket.destroy();
+                  if (Date.now() > deadline) { console.error(`${host}:5432 is not reachable`); process.exit(1); }
+                  setTimeout(attempt, 2000);
+                });
+              };
+              attempt();
+            - {{ include "zamu.postgres.fullname" . }}
+          image: {{ include "zamu.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          name: wait-for-postgres
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 64Mi
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+      {{- end }}
+      {{- with .Values.migrate.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      restartPolicy: OnFailure
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "zamu.fullname" . }}-migrate
+      {{- with .Values.migrate.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        {{- include "zamu.volumes" . | nindent 8 }}
+  ttlSecondsAfterFinished: {{ .Values.migrate.ttlSecondsAfterFinished }}
