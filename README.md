@@ -33,7 +33,7 @@ helm install my-nextjs reddevs/nextjs
 | [symfony](charts/symfony) | - | - | PHP Symfony framework application deployment |
 | [vite](charts/vite) | - | - | Modern frontend build tool and development server |
 | [wordpress](charts/wordpress) | - | - | Popular content management system (CMS) |
-| [zamu](charts/zamu) | 1.0.0 | 0.12.0 | Self-hosted project management for teams where AI coding agents work next to people |
+| [zamu](charts/zamu) | 1.0.1 | 0.13.0 | Self-hosted project management for teams where AI coding agents work next to people |
 
 ## ✨ Key Features
 
