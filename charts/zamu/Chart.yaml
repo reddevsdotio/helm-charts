@@ -4,7 +4,7 @@ description: Zamu, self-hosted project management for teams where AI coding agen
 type: application
 
 # Chart version. Bump it with every change to the chart, including a new appVersion.
-version: 0.1.0
+version: 1.0.0
 
 # Zamu release the chart deploys by default (image tag). Zamu's release workflow updates it.
 appVersion: "0.12.0"
