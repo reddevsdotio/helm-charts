@@ -1,0 +1,141 @@
+name: Pull request checks
+
+# Runs on every pull request to main, so a chart is linted and installed before the publish workflow
+# (package-helm-chart.yml) packages it. main requires these jobs. They run on every pull request, without
+# path filters, because a required check that never starts blocks the merge.
+#
+# - lint: helm lint and kube-linter for every chart, with its linter-values.yaml.
+# - version-bump: a chart whose files changed needs a new version in Chart.yaml. The publish workflow
+#   repackages every chart on each push, so an unchanged version would overwrite the published one.
+# - zamu-install: installs charts/zamu on kind with the built-in Postgres and runs helm test.
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v3.17.3
+  KUBE_LINTER_VERSION: v0.8.3
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Install kube-linter
+        run: |
+          curl -fsSL "https://github.com/stackrox/kube-linter/releases/download/${KUBE_LINTER_VERSION}/kube-linter-linux.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" kube-linter
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: helm lint
+        run: |
+          for dir in charts/*; do
+            values="$dir/linter-values.yaml"
+            if [[ -f "$values" ]]; then
+              helm lint "$dir" -f "$values"
+            else
+              helm lint "$dir"
+            fi
+          done
+      - name: kube-linter
+        run: |
+          kube-linter version
+          for dir in charts/*; do
+            values="$dir/linter-values.yaml"
+            echo "⎯⎯ kube-linter for $(basename "$dir") ⎯⎯"
+            if [[ -f "$values" ]]; then
+              helm template "$dir" -f "$values" | kube-linter --config .kube-linter.yaml lint -
+            else
+              helm template "$dir" | kube-linter --config .kube-linter.yaml lint -
+            fi
+          done
+
+  version-bump:
+    name: Version bump
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Changed charts have a new version
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          status=0
+          for chart in $(git diff --name-only "$BASE"...HEAD -- charts/ | cut -d / -f 2 | sort -u); do
+            if [[ ! -f "charts/$chart/Chart.yaml" ]]; then
+              echo "charts/$chart: removed"
+              continue
+            fi
+            head=$(sed -n 's/^version:[[:space:]]*//p' "charts/$chart/Chart.yaml" | tr -d '"')
+            if ! base=$(git show "$BASE:charts/$chart/Chart.yaml" 2>/dev/null | sed -n 's/^version:[[:space:]]*//p' | tr -d '"'); then
+              base=""
+            fi
+            if [[ -z "$base" ]]; then
+              echo "charts/$chart: new chart at $head"
+            elif [[ "$base" == "$head" ]]; then
+              echo "::error file=charts/$chart/Chart.yaml::charts/$chart changed but its version is still $head; bump it"
+              status=1
+            elif [[ "$(printf '%s\n%s\n' "$base" "$head" | sort -V | tail -n 1)" != "$head" ]]; then
+              echo "::error file=charts/$chart/Chart.yaml::charts/$chart version went from $base to $head; it must go up"
+              status=1
+            else
+              echo "charts/$chart: $base -> $head"
+            fi
+          done
+          exit "$status"
+
+  zamu-install:
+    name: Zamu install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: zamu
+      - name: Namespace with the restricted Pod Security Standard
+        run: |
+          kubectl create namespace zamu
+          kubectl label namespace zamu pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/warn=restricted
+      - name: Install
+        run: |
+          helm install zamu charts/zamu --namespace zamu \
+            --set publicUrl=http://localhost:3000 \
+            --set postgres.enabled=true \
+            --wait --timeout 10m
+      - name: Upgrade
+        run: |
+          helm upgrade zamu charts/zamu --namespace zamu --reuse-values --set web.replicas=2 --wait --timeout 10m
+      - name: helm test
+        run: helm test zamu --namespace zamu --logs --timeout 5m
+      - name: State on failure
+        if: failure()
+        run: |
+          kubectl --namespace zamu get pods,jobs,events -o wide || true
+          for pod in $(kubectl --namespace zamu get pods -o name); do
+            echo "⎯⎯ $pod ⎯⎯"
+            kubectl --namespace zamu logs "$pod" --all-containers --tail 100 || true
+          done
