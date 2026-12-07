@@ -214,6 +214,41 @@ startupProbe:
 | `initJob.image.tag` | Init job image tag (falls back to `image.tag`) | `""` |
 | `initJob.image.pullPolicy` | Init job image pull policy (falls back to `image.pullPolicy`) | `""` |
 
+The init job is a `pre-install,pre-upgrade` hook, so on a fresh install it
+runs before any other resource of the release exists. It therefore reads its
+own copies, created as hooks just before it and named `<fullname>-init`: a
+ServiceAccount, a ConfigMap with `env.normal`, a Secret with `env.secret`
+and, with `imageCredentials.create`, a pull secret `<fullname>-init-registry`.
+Helm and Argo CD delete and recreate hooks on every upgrade or sync, so the
+app's own ServiceAccount, ConfigMap and Secrets are plain resources that the
+pods can rely on. `env.existingSecret` is read directly, as before.
+
+#### Upgrading from 1.8.x or earlier
+
+Up to 1.8.x the ServiceAccount, the ConfigMap, the pull secret
+`container-registry-cred` (all three with `initJob.enabled`) and the
+`env.secret` Secrets (always) were Helm hooks. Argo CD takes them over as
+plain resources on the next sync, with nothing to do. A plain `helm upgrade`
+refuses, because hooks do not belong to the release:
+
+```
+ServiceAccount "my-app-vite" in namespace "default" exists and cannot be imported into the current release
+```
+
+Annotate the objects the error names, then upgrade again. The objects keep
+their uid, so no pod restarts for it:
+
+```bash
+kubectl -n <namespace> annotate serviceaccount/<fullname> configmap/<fullname> \
+  secret/<fullname> secret/container-registry-cred \
+  meta.helm.sh/release-name=<release> meta.helm.sh/release-namespace=<namespace>
+```
+
+Name only the objects that exist: the ConfigMap needs `env.normal`, the
+Secret `env.secret`, the pull secret `imageCredentials.create`. With the
+Node.js backend, add `secret/<fullname>-nodejs` when `nodejs.env.secret` is
+set.
+
 ### Node.js Backend Configuration
 
 The chart supports an optional Node.js backend component. All Node.js parameters are prefixed with `nodejs.*`.

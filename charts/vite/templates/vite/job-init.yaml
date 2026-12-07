@@ -1,5 +1,5 @@
 {{- if .Values.initJob.enabled }}
-{{- $frontendFullname := include "vite.fullname" . -}}
+{{- $initName := include "vite.initName" . -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -41,7 +41,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   key: {{ $key }}
-                  name: {{ $frontendFullname }}
+                  name: {{ $initName }}
           {{- end}}
           {{- end }}
           {{- range $key, $val := .Values.env.normal }}
@@ -49,7 +49,7 @@ spec:
               valueFrom:
                 configMapKeyRef:
                   key: {{ $key }}
-                  name: {{ $frontendFullname }}
+                  name: {{ $initName }}
           {{- end}}
           {{- end}}
           {{- if .Values.env.existingSecret }}
@@ -76,9 +76,14 @@ spec:
         options:
           - name: ndots
             value: "2"
-      {{- with .Values.imagePullSecrets }}
+      {{- if or .Values.imagePullSecrets .Values.imageCredentials.create }}
       imagePullSecrets:
+        {{- with .Values.imagePullSecrets }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.imageCredentials.create }}
+        - name: {{ $initName }}-registry
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -89,7 +94,7 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "vite.serviceAccountName" . }}
+      serviceAccountName: {{ include "vite.initServiceAccountName" . }}
       {{- with .Values.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
