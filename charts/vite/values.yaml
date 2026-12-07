@@ -222,6 +222,15 @@ readinessProbe:
 #     periodSeconds: 2
 startupProbe: {}
 
+# Pod shutdown. Before Kubernetes stops the container, a preStop hook sleeps
+# this many seconds, so the gateway or ingress has time to drop the pod's
+# endpoint and a rollout loses no request. Uses the Kubernetes sleep action,
+# which needs Kubernetes 1.30 or later. 0 turns the hook off.
+preStopSleepSeconds: 10
+# Must be longer than preStopSleepSeconds: the chart fails to render
+# otherwise. The rest is the time the app gets to finish after SIGTERM.
+terminationGracePeriodSeconds: 30
+
 # This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
 autoscaling:
   enabled: false
@@ -478,6 +487,12 @@ nodejs:
     initialDelaySeconds: 5
     periodSeconds: 5
 
+  # Pod shutdown, as for the vite container: a preStop sleep so the gateway
+  # drops the pod's endpoint before the process gets SIGTERM. 0 turns it off.
+  preStopSleepSeconds: 10
+  # Must be longer than preStopSleepSeconds.
+  terminationGracePeriodSeconds: 30
+
   # This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
   autoscaling:
     enabled: false
@@ -552,6 +567,12 @@ workers: []
 #
 #   livenessProbe: {}
 #   readinessProbe: {}
+#
+#   # Shutdown. Workers serve no traffic, so the preStop sleep is off unless
+#   # set. Raise terminationGracePeriodSeconds when a job needs longer than
+#   # 30 s to finish after SIGTERM.
+#   preStopSleepSeconds: 0
+#   terminationGracePeriodSeconds: 30
 #
 #   podAnnotations: {}
 #   podLabels: {}

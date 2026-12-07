@@ -70,6 +70,9 @@ spec:
           {{- end }}
           image: "{{ .Values.nodejs.image.repository }}:{{ .Values.nodejs.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.nodejs.image.pullPolicy }}
+          {{- with include "vite.lifecycle" (dict "sleep" .Values.nodejs.preStopSleepSeconds "grace" .Values.nodejs.terminationGracePeriodSeconds "what" "nodejs") }}
+          {{- . | nindent 10 }}
+          {{- end }}
           {{- with .Values.nodejs.livenessProbe }}
           livenessProbe:
             {{- toYaml . | nindent 12 }}
@@ -113,6 +116,9 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "vite.nodejs.serviceAccountName" . }}
+      {{- with .Values.nodejs.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ int . }}
+      {{- end }}
       {{- with .Values.nodejs.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
