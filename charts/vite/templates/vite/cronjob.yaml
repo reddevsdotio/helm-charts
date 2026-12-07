@@ -108,10 +108,8 @@ spec:
               resources:
                 {{- toYaml . | nindent 16 }}
               {{- end }}
-              {{- with .securityContext }}
               securityContext:
-                {{- toYaml . | nindent 16 }}
-              {{- end }}
+                {{- include "vite.extraContainerSecurityContext" .securityContext | nindent 16 }}
               {{- with .volumeMounts }}
               volumeMounts:
                 {{- toYaml . | nindent 16 }}

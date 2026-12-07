@@ -80,13 +80,18 @@ podLabels: {}
 podSecurityContext: {}
   # fsGroup: 2000
 
+# Meets the Kubernetes "restricted" Pod Security Standard. The init job uses
+# it too. allowPrivilegeEscalation and seccompProfile were added in 1.11.0.
 securityContext:
+  allowPrivilegeEscalation: false
   capabilities:
     drop:
       - ALL
   readOnlyRootFilesystem: true
   runAsNonRoot: true
   runAsUser: 1000
+  seccompProfile:
+    type: RuntimeDefault
 
 # This is for setting up a service more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/
 service:
@@ -382,13 +387,17 @@ nodejs:
   podSecurityContext: {}
   # fsGroup: 2000
 
+  # Meets the "restricted" Pod Security Standard, like the vite container.
   securityContext:
+    allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
     readOnlyRootFilesystem: true
     runAsNonRoot: true
     runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
 
   # This is for setting up a service more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/
   service:

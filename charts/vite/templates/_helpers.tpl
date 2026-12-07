@@ -189,3 +189,16 @@ lifecycle:
       seconds: {{ $sleep }}
 {{- end -}}
 {{- end }}
+
+{{/*
+securityContext for a worker or CronJob container: the entry's own
+securityContext over allowPrivilegeEscalation: false and the RuntimeDefault
+seccomp profile, the two fields of the "restricted" Pod Security Standard
+that fit any image. The entry wins on every key it sets. Takes the entry's
+securityContext (may be nil).
+*/}}
+{{- define "vite.extraContainerSecurityContext" -}}
+{{- $base := dict "allowPrivilegeEscalation" false "seccompProfile" (dict "type" "RuntimeDefault") -}}
+{{- $own := deepCopy (. | default dict) -}}
+{{- toYaml (mergeOverwrite $base $own) -}}
+{{- end }}
