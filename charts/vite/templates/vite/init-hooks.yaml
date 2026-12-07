@@ -1,0 +1,75 @@
+{{- /*
+What the init job reads, as Helm hooks that run before it. The job is a
+pre-install hook, so on a fresh install it runs before any plain resource
+exists. These copies are the job's alone: Argo CD and Helm delete and
+recreate a hook on every sync or upgrade, and the app's pods must never
+depend on an object that comes and goes.
+*/ -}}
+{{- if .Values.initJob.enabled }}
+{{- $initName := include "vite.initName" . }}
+{{- if .Values.serviceAccount.create }}
+---
+apiVersion: v1
+automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+kind: ServiceAccount
+metadata:
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+    "helm.sh/hook-weight": "0"
+  labels:
+    {{- include "vite.labels" . | nindent 4 }}
+  name: {{ $initName }}
+{{- end }}
+{{- if .Values.env.normal }}
+---
+apiVersion: v1
+data:
+{{- range $key, $val := .Values.env.normal }}
+  {{ $key }}: {{ $val | quote }}
+{{- end }}
+kind: ConfigMap
+metadata:
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+    "helm.sh/hook-weight": "0"
+  labels:
+    {{- include "vite.labels" . | nindent 4 }}
+  name: {{ $initName }}
+{{- end }}
+{{- if and .Values.env.secret (not .Values.env.existingSecret) }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+    "helm.sh/hook-weight": "0"
+  labels:
+    {{- include "vite.labels" . | nindent 4 }}
+  name: {{ $initName }}
+stringData:
+  {{- range $key, $val := .Values.env.secret }}
+  {{ $key }}: {{ $val | quote }}
+  {{- end }}
+type: Opaque
+{{- end }}
+{{- if .Values.imageCredentials.create }}
+---
+apiVersion: v1
+data:
+  .dockerconfigjson: {{ template "imagePullSecret" . }}
+kind: Secret
+metadata:
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+    "helm.sh/hook-weight": "0"
+  labels:
+    {{- include "vite.labels" . | nindent 4 }}
+  name: {{ $initName }}-registry
+type: kubernetes.io/dockerconfigjson
+{{- end }}
+{{- end }}

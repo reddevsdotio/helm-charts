@@ -91,6 +91,27 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
+Name of the objects the init job reads: its own copies, created as Helm
+hooks before it. The app's own objects are plain resources, which do not
+exist yet when a fresh install runs the pre-install hooks.
+*/}}
+{{- define "vite.initName" -}}
+{{- printf "%s-init" (include "vite.fullname" .) }}
+{{- end }}
+
+{{/*
+The service account of the init job: its own hook copy when the chart
+creates the app's, otherwise the one the app uses.
+*/}}
+{{- define "vite.initServiceAccountName" -}}
+{{- if .Values.serviceAccount.create }}
+{{- include "vite.initName" . }}
+{{- else }}
+{{- include "vite.serviceAccountName" . }}
+{{- end }}
+{{- end }}
+
+{{/*
 Create a default fully qualified nodejs name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 If release name contains chart name it will be used as a full name.
