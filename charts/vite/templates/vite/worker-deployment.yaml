@@ -116,6 +116,9 @@ spec:
           {{- end }}
           image: "{{ $workerImageRepo }}:{{ $workerImageTag }}"
           imagePullPolicy: {{ $workerImagePullPolicy }}
+          {{- with include "vite.lifecycle" (dict "sleep" .preStopSleepSeconds "grace" .terminationGracePeriodSeconds "what" (printf "worker %s" .name)) }}
+          {{- . | nindent 10 }}
+          {{- end }}
           {{- with .livenessProbe }}
           livenessProbe:
             {{- toYaml . | nindent 12 }}
@@ -155,6 +158,9 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ $viteSAName }}
+      {{- with .terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ int . }}
+      {{- end }}
       {{- with .tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}

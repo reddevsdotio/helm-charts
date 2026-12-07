@@ -167,3 +167,25 @@ Create the name of the nodejs service account to use
 {{- default "default" .Values.nodejs.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Container lifecycle that drains a pod before it stops. The preStop hook
+sleeps (Kubernetes sleep action, 1.30 or later) so the gateway can drop the
+pod's endpoint before the process gets SIGTERM. Renders nothing when sleep is
+0. Fails when the sleep does not fit in the pod's grace period.
+Takes a dict: sleep (seconds), grace (terminationGracePeriodSeconds, unset
+means the Kubernetes default of 30) and what (names the workload in the error).
+*/}}
+{{- define "vite.lifecycle" -}}
+{{- $sleep := int (default 0 .sleep) -}}
+{{- $grace := int (default 30 .grace) -}}
+{{- if gt $sleep 0 -}}
+{{- if ge $sleep $grace -}}
+{{- fail (printf "%s: preStopSleepSeconds (%d) must be lower than terminationGracePeriodSeconds (%d)" .what $sleep $grace) -}}
+{{- end -}}
+lifecycle:
+  preStop:
+    sleep:
+      seconds: {{ $sleep }}
+{{- end -}}
+{{- end }}

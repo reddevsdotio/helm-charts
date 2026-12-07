@@ -8,7 +8,7 @@ This chart deploys a Vite application using an Nginx web server to serve the sta
 
 ## Prerequisites
 
-- Kubernetes 1.19+
+- Kubernetes 1.30+ for the default preStop sleep (see [Pod shutdown](#pod-shutdown)). Older clusters need `preStopSleepSeconds: 0` and `nodejs.preStopSleepSeconds: 0`.
 - Helm 3.2.0+
 
 ## Installing the Chart
@@ -171,6 +171,32 @@ startupProbe:
   periodSeconds: 2
 ```
 
+### Pod shutdown
+
+When a rollout or a scale-down stops a pod, the gateway or ingress can still
+send it requests for a moment, until it sees the pod's endpoint go away. Since
+1.10.0 the vite and Node.js containers get a preStop hook that sleeps first,
+so those requests still reach a running process. The sleep uses the
+Kubernetes `sleep` action (no shell or `sleep` binary needed in the image),
+which needs Kubernetes 1.30 or later.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `preStopSleepSeconds` | Seconds the vite container waits before it gets SIGTERM. `0` turns the hook off | `10` |
+| `terminationGracePeriodSeconds` | Pod grace period. Must be longer than `preStopSleepSeconds` | `30` |
+| `nodejs.preStopSleepSeconds` | Same, for the Node.js container | `10` |
+| `nodejs.terminationGracePeriodSeconds` | Same, for the Node.js pod | `30` |
+| `workers[].preStopSleepSeconds` | Same, per worker. Workers serve no traffic, so it is off unless set | unset |
+| `workers[].terminationGracePeriodSeconds` | Grace period per worker. Raise it when a job needs more than 30 s after SIGTERM | unset (Kubernetes default, 30) |
+
+The grace period counts from the start of the hook, so the app gets
+`terminationGracePeriodSeconds - preStopSleepSeconds` seconds after SIGTERM.
+The chart fails to render when the sleep does not fit in the grace period.
+
+Upgrading to 1.10.0 restarts every pod, because the pod template changes. That
+first rollout stops old pods that have no hook yet, so it can still drop a
+request. Later rollouts stop pods that have the hook.
+
 ### Autoscaling Configuration
 
 | Parameter | Description | Default |
@@ -275,6 +301,8 @@ The chart supports an optional Node.js backend component. All Node.js parameters
 | `nodejs.resources.limits.memory` | Memory limit | `300Mi` |
 | `nodejs.livenessProbe.httpGet.path` | Liveness probe path | `/health` |
 | `nodejs.readinessProbe.httpGet.path` | Readiness probe path | `/health` |
+| `nodejs.preStopSleepSeconds` | preStop sleep, see [Pod shutdown](#pod-shutdown) | `10` |
+| `nodejs.terminationGracePeriodSeconds` | Pod grace period | `30` |
 
 The Node.js backend supports the same configuration options as the frontend (env, serviceAccount, podAnnotations, podLabels, securityContext, networkPolicy, autoscaling, volumes, volumeMounts, nodeSelector, tolerations, affinity).
 
