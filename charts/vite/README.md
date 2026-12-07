@@ -82,10 +82,25 @@ The following table lists the configurable parameters of the Vite chart and thei
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
+| `securityContext.allowPrivilegeEscalation` | Allow privilege escalation | `false` |
 | `securityContext.capabilities.drop` | Dropped capabilities | `[ALL]` |
 | `securityContext.readOnlyRootFilesystem` | Read-only root filesystem | `true` |
 | `securityContext.runAsNonRoot` | Run as non-root user | `true` |
 | `securityContext.runAsUser` | User ID to run as | `1000` |
+| `securityContext.seccompProfile.type` | Seccomp profile | `RuntimeDefault` |
+
+The defaults meet the Kubernetes
+[restricted](https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted)
+Pod Security Standard, so the pods start in a namespace that enforces it.
+The init job uses the same `securityContext`, and `nodejs.securityContext`
+has the same defaults.
+
+Since 1.11.0, workers and CronJobs get `allowPrivilegeEscalation: false`
+and the `RuntimeDefault` seccomp profile under their own `securityContext`.
+Those two fields work for any image. A key the entry sets wins, so
+`seccompProfile: {type: Unconfined}` turns the profile off for that entry.
+The other `restricted` fields depend on the image, so the chart leaves them
+to each entry: `capabilities.drop: [ALL]` and `runAsNonRoot: true`.
 
 ### Service Configuration
 
